@@ -12,12 +12,16 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 
 add_library(UdkExpander MODULE
-    include/UdkExpander.hpp
-    include/UdkExpanderWidget.hpp
+    include/icons.hpp
     include/PluginManifest.hpp
     include/RLMMInterface.hpp
+    include/UdkExpander.hpp
+    include/UdkExpanderWidget.hpp
+    include/UdkFolder.hpp
+    src/icons.cpp
     src/UdkExpander.cpp
     src/UdkExpanderWidget.cpp
+    src/UdkFolder.cpp
 )
 target_include_directories(UdkExpander PRIVATE include)
 target_compile_definitions(UdkExpander PRIVATE PLUGIN_VERSION="${PLUGIN_VERSION}")

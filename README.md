@@ -2,9 +2,15 @@
 
 A plugin for [RLMM Toolkit](https://github.com/RocketLeagueMapmaking/RLMM-Toolkit) that adds tools to UDK's editor.
 
+## Usage
+
+Select the UDK installation folder, which contains `Binaries`, `Development` and `UDKGame`. By default, it is the folder used
+by the Dummy Classes plugin.
+
 ## Code
 
 - `src/UdkExpanderWidget.cpp`: the tab.
+- `src/UdkFolder.cpp`: checks the UDK installation.
 - `include/PluginManifest.hpp`: the plugin's name, author and other metadata. The version is set by the build from the
   release tag.
 - `src/UdkExpander.cpp`: the plugin interface loaded by the toolkit.
