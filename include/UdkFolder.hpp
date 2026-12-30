@@ -1,16 +1,60 @@
 #pragma once
 
+#include <QByteArray>
 #include <QDir>
+#include <QList>
 #include <QString>
 
+#include "ToolScripts.hpp"
+
 // A UDK installation: the folder that has Binaries, Development and UDKGame in it.
+//
+// The plugin's scripts are in a package of their own, so that UDK's packages and the Dummy Classes stay as
+// they are: Development\Src\RLMMEditor, which UDK compiles to UDKGame\Script\RLMMEditor.u.
 class UdkFolder {
 public:
+    static const QString PACKAGE;
+
+    enum class ScriptState {
+        NotInstalled,
+        Installed,
+        Different    // UDK has a script with this name, but not the one of the plugin
+    };
+
     explicit UdkFolder(const QString& path);
 
     // Why it cannot be used, or an empty string
     QString problem() const;
 
+    ScriptState state(const ToolScript& script) const;
+
+    // Whether the package has any scripts, also ones that are not from the plugin
+    bool hasScripts() const;
+
+    // Whether DefaultEngine.ini lists the package
+    bool isListed() const;
+
+    // Whether UDK has compiled the scripts since they were last changed
+    bool isCompiled() const;
+
+    // These copy scripts to the package or delete them from it, and update DefaultEngine.ini. They return what
+    // went wrong, or an empty string.
+    //
+    // Different scripts and DefaultEngine.ini are copied to a new folder in Development\UdkExpanderBackup
+    // before they change, which backupPath() returns afterwards. It is empty if there was nothing to copy.
+    QString install(const QList<ToolScript>& scripts);
+    QString uninstall(const QList<ToolScript>& scripts);
+    QString backupPath() const { return mBackup; }
+
 private:
+    QDir classes() const;
+    QString compiledPath() const;
+    QByteArray readIni() const;
+
+    QString removeCompiled();
+    QString updateIni(bool isListed);
+    bool backUp(const QString& path);
+
     QDir mDir;
+    QString mBackup;
 };
