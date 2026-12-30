@@ -1,13 +1,13 @@
-#include "ExamplePlugin.hpp"
+#include "UdkExpander.hpp"
 
-#include "ExamplePluginWidget.hpp"
+#include "UdkExpanderWidget.hpp"
 #include "PluginManifest.hpp"
 
-ExamplePlugin::ExamplePlugin() = default;
-ExamplePlugin::~ExamplePlugin() = default;
+UdkExpander::UdkExpander() = default;
+UdkExpander::~UdkExpander() = default;
 
 // Edit PluginManifest.hpp instead of this
-QVariantMap ExamplePlugin::manifest() const {
+QVariantMap UdkExpander::manifest() const {
     return {
         { "id", PluginManifest::ID },
         { "title", PluginManifest::TITLE },
@@ -20,15 +20,15 @@ QVariantMap ExamplePlugin::manifest() const {
     };
 }
 
-QWidget* ExamplePlugin::start() {
-    mWidget = std::make_unique<ExamplePluginWidget>();
+QWidget* UdkExpander::start() {
+    mWidget = std::make_unique<UdkExpanderWidget>();
     return mWidget.get();
 }
 
-void ExamplePlugin::tabOpened() {
-    mWidget->updateRocketLeaguePath();
+void UdkExpander::tabOpened() {
+    mWidget->refresh();
 }
 
-void ExamplePlugin::stop() {
+void UdkExpander::stop() {
     mWidget.reset();
 }

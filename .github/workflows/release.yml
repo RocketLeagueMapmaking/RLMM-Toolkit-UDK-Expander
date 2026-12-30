@@ -45,12 +45,12 @@ jobs:
 
       - name: Zip
         shell: pwsh
-        run: Compress-Archive dist/* ExamplePlugin-${{ steps.ver.outputs.version }}.zip
+        run: Compress-Archive dist/* UdkExpander-${{ steps.ver.outputs.version }}.zip
 
       - uses: actions/upload-artifact@v6
         with:
           name: zip
-          path: ExamplePlugin-*.zip
+          path: UdkExpander-*.zip
           if-no-files-found: error
 
 
