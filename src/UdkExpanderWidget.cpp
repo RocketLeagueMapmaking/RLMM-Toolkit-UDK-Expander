@@ -13,6 +13,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <initializer_list>
 
 #include "icons.hpp"
@@ -41,7 +42,7 @@ QString describe(UdkFolder::ScriptState state) {
     case UdkFolder::ScriptState::Installed:
         return "Installed";
     case UdkFolder::ScriptState::Different:
-        return "Installed, modified";
+        return "Different version";
     case UdkFolder::ScriptState::NotInstalled:
         break;
     }
@@ -65,6 +66,7 @@ UdkExpanderWidget::UdkExpanderWidget(QWidget* parent) :
     layout->addWidget(createUdkBox());
     layout->addWidget(createScriptsBox(), 1);
 
+    connect(&mRepository, &ScriptRepository::finished, this, &UdkExpanderWidget::onRepositoryUpdated);
     connect(&mBuild, &UdkBuild::packageStarted, this, &UdkExpanderWidget::onCompilePackageStarted);
     connect(&mBuild, &UdkBuild::finished, this, &UdkExpanderWidget::onCompileFinished);
 
@@ -126,6 +128,23 @@ void UdkExpanderWidget::setUdkFolder(const QString& folder) {
 
 // ---------- UnrealScript tools ----------
 
+void UdkExpanderWidget::updateRepositoryOnce() {
+    if (!mWasRepositoryUpdated) {
+        updateRepository();
+    }
+}
+
+void UdkExpanderWidget::updateRepository() {
+    mWasRepositoryUpdated = true;
+    mRepository.update();
+    updateState();
+}
+
+void UdkExpanderWidget::onRepositoryUpdated(const QString& error) {
+    mRepositoryProblem = error;
+    refresh();
+}
+
 QGroupBox* UdkExpanderWidget::createScriptsBox() {
     mScriptList.setHeaderLabels({ "Script", "Description", "Status" });
     mScriptList.setRootIsDecorated(false);
@@ -154,9 +173,13 @@ QGroupBox* UdkExpanderWidget::createScriptsBox() {
         mCancelButton.setEnabled(false);
         mBuild.cancel();
         });
+    mRefreshButton.setText("Refresh");
+    mRefreshButton.setIcon(toolkitIcon("action/refresh"));
+    mRefreshButton.setToolTip("Download new and updated scripts from " + ScriptRepository::WEBSITE.toString());
+    connect(&mRefreshButton, &QPushButton::clicked, this, &UdkExpanderWidget::updateRepository);
     mFolderButton.setText("Open Folder");
     mFolderButton.setIcon(toolkitIcon("file/folder-open"));
-    mFolderButton.setToolTip("Open the plugin's folder containing the scripts");
+    mFolderButton.setToolTip("Open the folder containing the downloaded scripts");
     connect(&mFolderButton, &QPushButton::clicked, this, []() {
         QDesktopServices::openUrl(QUrl::fromLocalFile(ToolScripts::folder()));
         });
@@ -168,6 +191,7 @@ QGroupBox* UdkExpanderWidget::createScriptsBox() {
     buttons->addWidget(&mCompileProgress, 1);
     buttons->addWidget(&mCancelButton);
     buttons->addStretch();
+    buttons->addWidget(&mRefreshButton);
     buttons->addWidget(&mFolderButton);
 
     mScriptStatus.setWordWrap(true);
@@ -179,7 +203,8 @@ QGroupBox* UdkExpanderWidget::createScriptsBox() {
     return box;
 }
 
-// Lists the plugin's scripts, and whether UDK has them. The same ones stay checked.
+// Lists the scripts of the repository, and whether UDK has them, then the others that UDK has. The same ones
+// stay checked.
 void UdkExpanderWidget::updateScripts() {
     QSet<QString> checked;
     for (const ToolScript& script : checkedScripts()) {
@@ -190,13 +215,26 @@ void UdkExpanderWidget::updateScripts() {
     mScriptList.clear();
     mScripts = ToolScripts::load();
     const UdkFolder udk(mUdkEdit.text());
+    if (mUdkProblem.isEmpty()) {
+        for (const QString& name : udk.scriptNames()) {
+            const bool isListed = std::any_of(mScripts.begin(), mScripts.end(), [&name](const ToolScript& script) {
+                return script.name.compare(name, Qt::CaseInsensitive) == 0;
+                });
+            if (!isListed) {
+                mScripts.append(ToolScript{ name, "Not in the repository", {} });
+            }
+        }
+    }
     for (const ToolScript& script : mScripts) {
         const auto state = mUdkProblem.isEmpty() ? udk.state(script) : UdkFolder::ScriptState::NotInstalled;
         auto* item = new QTreeWidgetItem({ script.name, script.description, mUdkProblem.isEmpty() ? describe(state) : QString() });
         item->setCheckState(NameColumn, checked.contains(script.name) ? Qt::Checked : Qt::Unchecked);
         item->setToolTip(DescriptionColumn, script.description);
-        if (state == UdkFolder::ScriptState::Different) {
-            item->setToolTip(StateColumn, "The script in UDK differs from the plugin's. Install and Uninstall create a backup of it");
+        if (script.path.isEmpty()) {
+            item->setText(StateColumn, describe(UdkFolder::ScriptState::Installed));
+        }
+        else if (state == UdkFolder::ScriptState::Different) {
+            item->setToolTip(StateColumn, "The script in UDK is another version, or was modified. Install replaces it and creates a backup");
         }
         mScriptList.addTopLevelItem(item);
     }
@@ -214,7 +252,8 @@ QList<ToolScript> UdkExpanderWidget::checkedScripts() const {
 
 void UdkExpanderWidget::onInstallClicked() {
     UdkFolder udk(mUdkEdit.text());
-    const QList<ToolScript> scripts = checkedScripts();
+    QList<ToolScript> scripts = checkedScripts();
+    scripts.removeIf([](const ToolScript& script) { return script.path.isEmpty(); });
     const QString error = udk.install(scripts);
     onScriptsChanged("Installed", scripts, error, udk.backupPath());
 }
@@ -269,6 +308,7 @@ void UdkExpanderWidget::updateState() {
     mCompileProgress.setVisible(mIsCompiling);
     mCancelButton.setVisible(mIsCompiling);
     mCancelButton.setEnabled(mIsCompiling);
+    mRefreshButton.setEnabled(!mIsCompiling && !mRepository.isUpdating());
     if (mIsCompiling) {
         mInstallButton.setEnabled(false);
         mUninstallButton.setEnabled(false);
@@ -279,11 +319,13 @@ void UdkExpanderWidget::updateState() {
     const bool isUdkValid = mUdkProblem.isEmpty();
     const UdkFolder udk(mUdkEdit.text());
     const QList<ToolScript> checked = checkedScripts();
+    bool isAnyAvailable = false;
     bool isAnyInstalled = false;
     for (const ToolScript& script : checked) {
+        isAnyAvailable = isAnyAvailable || !script.path.isEmpty();
         isAnyInstalled = isAnyInstalled || (isUdkValid && udk.state(script) != UdkFolder::ScriptState::NotInstalled);
     }
-    mInstallButton.setEnabled(isUdkValid && !checked.isEmpty());
+    mInstallButton.setEnabled(isUdkValid && isAnyAvailable);
     mUninstallButton.setEnabled(isAnyInstalled);
     mCompileButton.setEnabled(isUdkValid && !udk.compiler().isEmpty());
     mFolderButton.setEnabled(QDir(ToolScripts::folder()).exists());
@@ -292,10 +334,13 @@ void UdkExpanderWidget::updateState() {
     if (!mScriptResult.isEmpty()) {
         status.append(mScriptResult);
     }
-    if (mScripts.isEmpty()) {
-        status.append("No scripts found in " + QDir::toNativeSeparators(ToolScripts::folder()) + ". Install the plugin from its zip file");
+    if (mRepository.isUpdating()) {
+        status.append("Checking for new scripts...");
     }
-    if (isUdkValid && udk.hasScripts()) {
+    else if (!mRepositoryProblem.isEmpty()) {
+        status.append("Could not update the scripts: " + mRepositoryProblem);
+    }
+    if (isUdkValid && !udk.scriptNames().isEmpty()) {
         if (!udk.isListed()) {
             status.append(QString("DefaultEngine.ini does not list the package %1. Install a script again to add it").arg(UdkFolder::PACKAGE));
         }

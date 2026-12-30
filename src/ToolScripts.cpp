@@ -4,36 +4,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
-
-#include <string>
-
-#ifdef Q_OS_WIN
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#endif
+#include <QStandardPaths>
 
 namespace {
 
-const char* const FOLDER = "scripts";
-
-// The path of the plugin's DLL. Qt only knows that of the toolkit.
-QString libraryPath() {
-#ifdef Q_OS_WIN
-    const int MAX_LENGTH = 32768;    // Of any path in Windows
-
-    HMODULE library = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        reinterpret_cast<LPCWSTR>(&libraryPath), &library);
-    std::wstring path(MAX_LENGTH, L'\0');
-    path.resize(GetModuleFileNameW(library, path.data(), MAX_LENGTH));
-    return QString::fromStdWString(path);
-#else
-    Dl_info info{};
-    dladdr(reinterpret_cast<const void*>(&libraryPath), &info);
-    return QFile::decodeName(info.dli_fname);
-#endif
-}
+const char* const FOLDER = "/UdkExpander/scripts";
 
 QString readToolTip(const QString& path) {
     static const QRegularExpression pattern("^\\s*ToolTip\\s*=\\s*\"([^\"\\r\\n]*)\"",
@@ -46,7 +21,7 @@ QString readToolTip(const QString& path) {
 }
 
 QString ToolScripts::folder() {
-    return QFileInfo(libraryPath()).dir().filePath(FOLDER);
+    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + FOLDER;
 }
 
 QList<ToolScript> ToolScripts::load() {

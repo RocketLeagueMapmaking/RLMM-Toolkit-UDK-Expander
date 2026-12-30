@@ -81,11 +81,16 @@ UdkFolder::ScriptState UdkFolder::state(const ToolScript& script) const {
     if (!QFile::exists(path)) {
         return ScriptState::NotInstalled;
     }
-    return withoutLineEnds(readFile(path)) == withoutLineEnds(readFile(script.path)) ? ScriptState::Installed : ScriptState::Different;
+    const bool isSame = !script.path.isEmpty() && withoutLineEnds(readFile(path)) == withoutLineEnds(readFile(script.path));
+    return isSame ? ScriptState::Installed : ScriptState::Different;
 }
 
-bool UdkFolder::hasScripts() const {
-    return !classes().entryList({ "*.uc" }, QDir::Files).isEmpty();
+QStringList UdkFolder::scriptNames() const {
+    QStringList names;
+    for (const QFileInfo& file : classes().entryInfoList({ "*.uc" }, QDir::Files, QDir::Name | QDir::IgnoreCase)) {
+        names.append(file.completeBaseName());
+    }
+    return names;
 }
 
 bool UdkFolder::isListed() const {

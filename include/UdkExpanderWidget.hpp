@@ -9,6 +9,7 @@
 #include <QTreeWidget>
 #include <QWidget>
 
+#include "ScriptRepository.hpp"
 #include "ToolScripts.hpp"
 #include "UdkBuild.hpp"
 
@@ -21,12 +22,17 @@ public:
     // Looks for what has changed outside of the plugin. Called every time that the tab is opened
     void refresh();
 
+    // Looks for new scripts in the repository, but only once. After that, users can click Refresh
+    void updateRepositoryOnce();
+
 private:
     QGroupBox* createUdkBox();
     QGroupBox* createScriptsBox();
 
     void setUdkFolder(const QString& folder);
 
+    void updateRepository();
+    void onRepositoryUpdated(const QString& error);
     void updateScripts();
     QList<ToolScript> checkedScripts() const;
     void onInstallClicked();
@@ -53,9 +59,13 @@ private:
     QPushButton mCompileButton;
     QProgressBar mCompileProgress;    // Only visible while UDK compiles, like the button behind it
     QPushButton mCancelButton;
+    QPushButton mRefreshButton;
     QPushButton mFolderButton;
     QLabel mScriptStatus;
     QString mScriptResult;         // Of the last action
+    ScriptRepository mRepository;
+    bool mWasRepositoryUpdated = false;
+    QString mRepositoryProblem;
     UdkBuild mBuild;
     bool mIsCompiling = false;
 };

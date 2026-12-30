@@ -12,20 +12,31 @@ A plugin for [RLMM Toolkit](https://github.com/RocketLeagueMapmaking/RLMM-Toolki
 
 ### Scripts
 
-| Script | Purpose |
-|---|---|
-| `RLMMAssignMaterials` | Stores the materials of all placed meshes in the map. Click it before saving the map, and again after placing more meshes. Materials that were selected manually are retained |
+The available scripts are in the [UnrealScript](https://github.com/RocketLeagueMapmaking/UnrealScript) repository. The plugin
+checks it for changes when the tab is first opened, and when **Refresh** is clicked. Without an internet connection, the
+previously downloaded scripts remain available.
 
-UDK's editor displays each of these scripts as a button below the brush tools on the left.
+| Status | Meaning |
+|---|---|
+| Not installed | The script is not in UDK |
+| Installed | UDK has the current version |
+| Different version | The repository has another version, or the script was modified in UDK. **Install** replaces it and creates a backup |
+
+Scripts in UDK's `RLMMEditor` package that are not in the repository are listed as well, so that they can be uninstalled.
+
+UDK's editor displays each script that extends `BrushBuilder` as a button below the brush tools on the left.
 
 ### Adding scripts
 
-The scripts are text files in the `scripts` folder next to the plugin's DLL, which **Open Folder** opens. Each `.uc` file in it
-is listed in the tab, with its `ToolTip` as the description. A script must have the same name as its class, and must not depend
-on another script.
+Push a `.uc` or `.us` file to the UnrealScript repository, in any folder. The plugin does not need a new release.
 
-The toolkit deletes this folder when it updates the plugin. To add a script permanently, add it to `scripts` in this
-repository.
+- The file must have the same name as its class. UDK only compiles `.uc` files, so `.us` files are renamed when they are
+  downloaded.
+- The `ToolTip` in `defaultproperties` is the description in the list.
+- A script must not depend on another script, because each of them can be installed independently.
+
+The scripts are downloaded to `%LOCALAPPDATA%\RLMMToolkit\UdkExpander\scripts` as text files, which **Open Folder** opens. This
+folder always has the same scripts as the repository, so other files with the extension `.uc` are deleted from it.
 
 ### Changes to UDK
 
@@ -34,14 +45,14 @@ repository.
 - `RLMMEditor` is added to `EditPackages` in `DefaultEngine.ini`, after all other packages. It is removed with the last script,
   because UDK cannot compile a package without scripts.
 - `UDKGame\Script\RLMMEditor.u` is deleted, so that UDK compiles the package again.
-- Scripts that differ from the plugin's and the previous `DefaultEngine.ini` are backed up to a new folder in
+- Scripts that differ from those in the repository and the previous `DefaultEngine.ini` are backed up to a new folder in
   `Development\UdkExpanderBackup`.
 
 ## Code
 
 - `src/UdkExpanderWidget.cpp`: the tab.
-- `scripts`: the UnrealScript tools.
-- `src/ToolScripts.cpp`: finds the scripts next to the DLL.
+- `src/ScriptRepository.cpp`: downloads the scripts from GitHub.
+- `src/ToolScripts.cpp`: finds the downloaded scripts.
 - `src/UdkFolder.cpp`: checks the UDK installation, and installs and uninstalls scripts.
 - `src/EngineIni.cpp`: updates `DefaultEngine.ini`.
 - `src/UdkBuild.cpp`: compiles UDK's scripts and parses the output.
@@ -63,8 +74,7 @@ docker build -t rlmm-plugin-build -m 4g docker
 docker run --rm -m 4g -v "${PWD}:C:\src" rlmm-plugin-build
 ```
 
-Copy the content of `dist`, the DLL and the `scripts` folder, to a `plugins` folder next to `RLMMToolkit.exe`, and start the
-toolkit. The Plugins tab can only add the plugin from a zip of both, not from the DLL alone.
+Copy the DLL from `dist` to a `plugins` folder next to `RLMMToolkit.exe`, and start the toolkit.
 
 Without Docker, you need CMake 4.2, Visual Studio 2026's C++ tools and Qt. Set `CMAKE_PREFIX_PATH`
 to your Qt folder, such as `C:\Qt\6.10.2\msvc2022_64`, and run:

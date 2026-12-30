@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 #include "ToolScripts.hpp"
 
@@ -18,7 +19,7 @@ public:
     enum class ScriptState {
         NotInstalled,
         Installed,
-        Different    // UDK has a script with this name, but not the one of the plugin
+        Different    // UDK has another version of the script, or it was edited there
     };
 
     explicit UdkFolder(const QString& path);
@@ -31,8 +32,8 @@ public:
 
     ScriptState state(const ToolScript& script) const;
 
-    // Whether the package has any scripts, also ones that are not from the plugin
-    bool hasScripts() const;
+    // The names of all scripts in the package, also ones that are not from the plugin
+    QStringList scriptNames() const;
 
     // Whether DefaultEngine.ini lists the package
     bool isListed() const;

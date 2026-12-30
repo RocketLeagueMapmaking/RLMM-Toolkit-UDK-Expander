@@ -27,6 +27,7 @@ QWidget* UdkExpander::start() {
 
 void UdkExpander::tabOpened() {
     mWidget->refresh();
+    mWidget->updateRepositoryOnce();
 }
 
 void UdkExpander::stop() {
