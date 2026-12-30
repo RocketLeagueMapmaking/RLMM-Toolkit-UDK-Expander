@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags: ['*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (x.y.z)'
+        required: true
+        default: '0.0.0'
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.10.2'
+          cache: true
+          modules: ''
+
+      - name: Extract version
+        id: ver
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Build
+        shell: pwsh
+        env:
+          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
+        run: |
+          cmake -B build "-DPLUGIN_VERSION=${{ steps.ver.outputs.version }}"
+          cmake --build build --config Release --parallel
+          cmake --install build --config Release --prefix dist
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive dist/* ExamplePlugin-${{ steps.ver.outputs.version }}.zip
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: zip
+          path: ExamplePlugin-*.zip
+          if-no-files-found: error
+
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+          pattern: zip
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.version || github.ref_name }}
+          files: artifacts/*
+          generate_release_notes: true
