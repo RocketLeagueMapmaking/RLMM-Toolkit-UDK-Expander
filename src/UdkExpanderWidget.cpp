@@ -13,6 +13,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <initializer_list>
+
 #include "icons.hpp"
 #include "PluginManifest.hpp"
 #include "UdkFolder.hpp"
@@ -63,10 +65,17 @@ UdkExpanderWidget::UdkExpanderWidget(QWidget* parent) :
     layout->addWidget(createUdkBox());
     layout->addWidget(createScriptsBox(), 1);
 
+    connect(&mBuild, &UdkBuild::packageStarted, this, &UdkExpanderWidget::onCompilePackageStarted);
+    connect(&mBuild, &UdkBuild::finished, this, &UdkExpanderWidget::onCompileFinished);
+
     refresh();
 }
 
 void UdkExpanderWidget::refresh() {
+    if (mIsCompiling) {
+        return;
+    }
+
     if (mUdkEdit.text().isEmpty()) {
         mUdkEdit.setText(dummyClassesUdkFolder());
     }
@@ -135,6 +144,16 @@ QGroupBox* UdkExpanderWidget::createScriptsBox() {
     mUninstallButton.setIcon(toolkitIcon("action/trash"));
     mUninstallButton.setToolTip("Remove the checked scripts from UDK. UDK must be closed");
     connect(&mUninstallButton, &QPushButton::clicked, this, &UdkExpanderWidget::onUninstallClicked);
+    mCompileButton.setText("Compile Scripts");
+    mCompileButton.setIcon(toolkitIcon("action/build"));
+    mCompileButton.setToolTip("Compile all modified scripts of UDK. UDK must be closed");
+    connect(&mCompileButton, &QPushButton::clicked, this, &UdkExpanderWidget::onCompileClicked);
+    mCompileProgress.setRange(0, 0);    // UDK does not say how far it is
+    mCancelButton.setText("Cancel");
+    connect(&mCancelButton, &QPushButton::clicked, this, [this]() {
+        mCancelButton.setEnabled(false);
+        mBuild.cancel();
+        });
     mFolderButton.setText("Open Folder");
     mFolderButton.setIcon(toolkitIcon("file/folder-open"));
     mFolderButton.setToolTip("Open the plugin's folder containing the scripts");
@@ -145,6 +164,9 @@ QGroupBox* UdkExpanderWidget::createScriptsBox() {
     auto* buttons = new QHBoxLayout();
     buttons->addWidget(&mInstallButton);
     buttons->addWidget(&mUninstallButton);
+    buttons->addWidget(&mCompileButton);
+    buttons->addWidget(&mCompileProgress, 1);
+    buttons->addWidget(&mCancelButton);
     buttons->addStretch();
     buttons->addWidget(&mFolderButton);
 
@@ -219,10 +241,41 @@ void UdkExpanderWidget::onScriptsChanged(const QString& action, const QList<Tool
     refresh();
 }
 
+void UdkExpanderWidget::onCompileClicked() {
+    mIsCompiling = true;
+    updateState();
+    mScriptStatus.setText("Compiling scripts...");
+    mScriptStatus.show();
+    mBuild.start(UdkFolder(mUdkEdit.text()).compiler());
+}
+
+void UdkExpanderWidget::onCompilePackageStarted(const QString& name) {
+    mScriptStatus.setText("Compiling scripts: " + name);
+}
+
+void UdkExpanderWidget::onCompileFinished(bool, const QString& result) {
+    mIsCompiling = false;
+    mScriptResult = result;
+    refresh();
+}
+
 // ---------- state ----------
 
 // Enables what can be used, and says what is missing.
 void UdkExpanderWidget::updateState() {
+    for (QWidget* widget : std::initializer_list<QWidget*>{ &mUdkEdit, &mUdkButton, &mScriptList }) {
+        widget->setEnabled(!mIsCompiling);
+    }
+    mCompileProgress.setVisible(mIsCompiling);
+    mCancelButton.setVisible(mIsCompiling);
+    mCancelButton.setEnabled(mIsCompiling);
+    if (mIsCompiling) {
+        mInstallButton.setEnabled(false);
+        mUninstallButton.setEnabled(false);
+        mCompileButton.setEnabled(false);
+        return;
+    }
+
     const bool isUdkValid = mUdkProblem.isEmpty();
     const UdkFolder udk(mUdkEdit.text());
     const QList<ToolScript> checked = checkedScripts();
@@ -232,6 +285,7 @@ void UdkExpanderWidget::updateState() {
     }
     mInstallButton.setEnabled(isUdkValid && !checked.isEmpty());
     mUninstallButton.setEnabled(isAnyInstalled);
+    mCompileButton.setEnabled(isUdkValid && !udk.compiler().isEmpty());
     mFolderButton.setEnabled(QDir(ToolScripts::folder()).exists());
 
     QStringList status;

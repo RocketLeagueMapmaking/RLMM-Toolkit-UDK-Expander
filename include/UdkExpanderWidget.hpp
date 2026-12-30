@@ -4,11 +4,13 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QList>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QWidget>
 
 #include "ToolScripts.hpp"
+#include "UdkBuild.hpp"
 
 // The content of the plugin's tab
 class UdkExpanderWidget : public QWidget {
@@ -29,7 +31,11 @@ private:
     QList<ToolScript> checkedScripts() const;
     void onInstallClicked();
     void onUninstallClicked();
+    void onCompileClicked();
     void onScriptsChanged(const QString& action, const QList<ToolScript>& scripts, const QString& error, const QString& backup);
+
+    void onCompilePackageStarted(const QString& name);
+    void onCompileFinished(bool succeeded, const QString& result);
 
     void updateState();
 
@@ -44,7 +50,12 @@ private:
     QTreeWidget mScriptList;
     QPushButton mInstallButton;
     QPushButton mUninstallButton;
+    QPushButton mCompileButton;
+    QProgressBar mCompileProgress;    // Only visible while UDK compiles, like the button behind it
+    QPushButton mCancelButton;
     QPushButton mFolderButton;
     QLabel mScriptStatus;
     QString mScriptResult;         // Of the last action
+    UdkBuild mBuild;
+    bool mIsCompiling = false;
 };

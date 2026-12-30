@@ -17,12 +17,14 @@ add_library(UdkExpander MODULE
     include/PluginManifest.hpp
     include/RLMMInterface.hpp
     include/ToolScripts.hpp
+    include/UdkBuild.hpp
     include/UdkExpander.hpp
     include/UdkExpanderWidget.hpp
     include/UdkFolder.hpp
     src/EngineIni.cpp
     src/icons.cpp
     src/ToolScripts.cpp
+    src/UdkBuild.cpp
     src/UdkExpander.cpp
     src/UdkExpanderWidget.cpp
     src/UdkFolder.cpp

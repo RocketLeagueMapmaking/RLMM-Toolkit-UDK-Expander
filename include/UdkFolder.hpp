@@ -26,6 +26,9 @@ public:
     // Why it cannot be used, or an empty string
     QString problem() const;
 
+    // The program that compiles scripts, or an empty string
+    QString compiler() const;
+
     ScriptState state(const ToolScript& script) const;
 
     // Whether the package has any scripts, also ones that are not from the plugin
