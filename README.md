@@ -4,8 +4,8 @@ A plugin for [RLMM Toolkit](https://github.com/RocketLeagueMapmaking/RLMM-Toolki
 
 ## Usage
 
-1. Select the UDK installation folder, which contains `Binaries`, `Development` and `UDKGame`. By default, it is the folder
-   used by the Dummy Classes plugin.
+1. Select the UDK installation folder, which contains `Binaries`, `Development` and `UDKGame`. It is the
+   **UDK File Path** on the toolkit's Home tab, so changing one also changes the other.
 2. Close UDK, check the scripts to add, then click **Install**. Each script can be installed and uninstalled independently.
 3. Click **Compile Scripts**, which runs `UDK.com make -auto`. Errors and warnings are written to the log
    (**File > View Log**).
@@ -56,6 +56,7 @@ folder always has the same scripts as the repository, so other files with the ex
 - `src/UdkFolder.cpp`: checks the UDK installation, and installs and uninstalls scripts.
 - `src/EngineIni.cpp`: updates `DefaultEngine.ini`.
 - `src/UdkBuild.cpp`: compiles UDK's scripts and parses the output.
+- `include/ToolkitPaths.hpp`: the folders that all plugins share with the toolkit.
 - `include/PluginManifest.hpp`: the plugin's name, author and other metadata. The version is set by the build from the
   release tag.
 - `src/UdkExpander.cpp`: the plugin interface loaded by the toolkit.

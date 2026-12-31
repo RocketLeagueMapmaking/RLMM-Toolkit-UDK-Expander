@@ -18,6 +18,7 @@
 
 #include "icons.hpp"
 #include "PluginManifest.hpp"
+#include "ToolkitPaths.hpp"
 #include "UdkFolder.hpp"
 
 namespace {
@@ -32,9 +33,13 @@ QSettings settings() {
     return QSettings("RLMM", PluginManifest::ID);
 }
 
-// The UDK that the Dummy Classes plugin uses, or an empty string if it was never used
-QString dummyClassesUdkFolder() {
-    return QSettings("RLMM", "DummyClasses").value("udk").toString();
+// Earlier versions had a UDK folder of their own
+void moveUdkSetting() {
+    const QString folder = settings().value("udk").toString();
+    if (ToolkitPaths::read(ToolkitPaths::UDK).isEmpty() && UdkFolder(folder).problem().isEmpty()) {
+        ToolkitPaths::write(ToolkitPaths::UDK, folder);
+    }
+    settings().remove("udk");
 }
 
 QString describe(UdkFolder::ScriptState state) {
@@ -70,6 +75,7 @@ UdkExpanderWidget::UdkExpanderWidget(QWidget* parent) :
     connect(&mBuild, &UdkBuild::packageStarted, this, &UdkExpanderWidget::onCompilePackageStarted);
     connect(&mBuild, &UdkBuild::finished, this, &UdkExpanderWidget::onCompileFinished);
 
+    moveUdkSetting();
     refresh();
 }
 
@@ -78,9 +84,7 @@ void UdkExpanderWidget::refresh() {
         return;
     }
 
-    if (mUdkEdit.text().isEmpty()) {
-        mUdkEdit.setText(dummyClassesUdkFolder());
-    }
+    updateUdkFolder();
     mUdkProblem = UdkFolder(mUdkEdit.text()).problem();
     mUdkStatus.setText(mUdkProblem);
     mUdkStatus.setVisible(!mUdkProblem.isEmpty());
@@ -92,7 +96,6 @@ void UdkExpanderWidget::refresh() {
 
 QGroupBox* UdkExpanderWidget::createUdkBox() {
     mUdkEdit.setPlaceholderText("UDK installation folder, e.g. C:\\UDK\\Custom");
-    mUdkEdit.setText(settings().value("udk").toString());
     mUdkButton.setText("Browse...");
     connect(&mUdkEdit, &QLineEdit::editingFinished, this, [this]() {
         setUdkFolder(mUdkEdit.text());
@@ -121,9 +124,22 @@ QGroupBox* UdkExpanderWidget::createUdkBox() {
 
 void UdkExpanderWidget::setUdkFolder(const QString& folder) {
     mUdkEdit.setText(folder);
-    settings().setValue("udk", folder);
+    // The toolkit and other plugins only get folders that work
+    if (folder.isEmpty() || UdkFolder(folder).problem().isEmpty()) {
+        ToolkitPaths::write(ToolkitPaths::UDK, folder);
+        mSharedUdk = ToolkitPaths::read(ToolkitPaths::UDK);
+    }
     mScriptResult.clear();
     refresh();
+}
+
+// Shows the toolkit's folder if it was changed on the Home tab or by another plugin.
+void UdkExpanderWidget::updateUdkFolder() {
+    const QString folder = ToolkitPaths::read(ToolkitPaths::UDK);
+    if (folder != mSharedUdk) {
+        mSharedUdk = folder;
+        mUdkEdit.setText(QDir::toNativeSeparators(folder));
+    }
 }
 
 // ---------- UnrealScript tools ----------

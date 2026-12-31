@@ -30,6 +30,7 @@ private:
     QGroupBox* createScriptsBox();
 
     void setUdkFolder(const QString& folder);
+    void updateUdkFolder();
 
     void updateRepository();
     void onRepositoryUpdated(const QString& error);
@@ -46,6 +47,7 @@ private:
     void updateState();
 
     // UDK
+    QString mSharedUdk;    // The toolkit's folder when it was last read or written
     QLineEdit mUdkEdit;
     QPushButton mUdkButton;
     QLabel mUdkStatus;

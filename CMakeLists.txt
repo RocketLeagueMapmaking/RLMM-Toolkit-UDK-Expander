@@ -17,6 +17,7 @@ add_library(UdkExpander MODULE
     include/PluginManifest.hpp
     include/RLMMInterface.hpp
     include/ScriptRepository.hpp
+    include/ToolkitPaths.hpp
     include/ToolScripts.hpp
     include/UdkBuild.hpp
     include/UdkExpander.hpp
