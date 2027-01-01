@@ -15,6 +15,7 @@ const char* const SCRIPTS = "UDKGame/Script";
 const char* const SOURCES = "Development/Src";
 const char* const BACKUPS = "Development/UdkExpanderBackup";
 const char* const INI = "UDKGame/Config/DefaultEngine.ini";
+const char* const USER_SETTINGS = "UDKGame/Config/UDKEditorUserSettings.ini";
 
 QByteArray readFile(const QString& path) {
     QFile file(path);
@@ -62,6 +63,16 @@ QString UdkFolder::compiler() const {
         }
     }
     return {};
+}
+
+// Not DefaultEditorUserSettings.ini: if that changes, UDK creates this file again, without the user's other settings.
+QByteArray UdkFolder::readUserSettings() const {
+    return readFile(mDir.filePath(USER_SETTINGS));
+}
+
+QString UdkFolder::writeUserSettings(const QByteArray& content) const {
+    const QString path = mDir.filePath(USER_SETTINGS);
+    return writeFile(path, content) ? QString() : couldNot("write", path) + ". Verify that the file is not read-only";
 }
 
 QDir UdkFolder::classes() const {

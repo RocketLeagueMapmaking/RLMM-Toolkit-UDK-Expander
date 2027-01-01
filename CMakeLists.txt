@@ -14,20 +14,26 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Widgets)
 add_library(UdkExpander MODULE
     include/EngineIni.hpp
     include/icons.hpp
+    include/IniText.hpp
     include/PluginManifest.hpp
+    include/ProcessCheck.hpp
     include/RLMMInterface.hpp
     include/ScriptRepository.hpp
     include/ToolkitPaths.hpp
     include/ToolScripts.hpp
     include/UdkBuild.hpp
+    include/UdkConfig.hpp
     include/UdkExpander.hpp
     include/UdkExpanderWidget.hpp
     include/UdkFolder.hpp
     src/EngineIni.cpp
     src/icons.cpp
+    src/IniText.cpp
+    src/ProcessCheck.cpp
     src/ScriptRepository.cpp
     src/ToolScripts.cpp
     src/UdkBuild.cpp
+    src/UdkConfig.cpp
     src/UdkExpander.cpp
     src/UdkExpanderWidget.cpp
     src/UdkFolder.cpp

@@ -30,6 +30,12 @@ public:
     // The program that compiles scripts, or an empty string
     QString compiler() const;
 
+    // The content of UDKEditorUserSettings.ini, which UDK creates when it is first started. Empty until then
+    QByteArray readUserSettings() const;
+
+    // Returns what went wrong, or an empty string
+    QString writeUserSettings(const QByteArray& content) const;
+
     ScriptState state(const ToolScript& script) const;
 
     // The names of all scripts in the package, also ones that are not from the plugin

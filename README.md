@@ -6,9 +6,25 @@ A plugin for [RLMM Toolkit](https://github.com/RocketLeagueMapmaking/RLMM-Toolki
 
 1. Select the UDK installation folder, which contains `Binaries`, `Development` and `UDKGame`. It is the
    **UDK File Path** on the toolkit's Home tab, so changing one also changes the other.
-2. Close UDK, check the scripts to add, then click **Install**. Each script can be installed and uninstalled independently.
-3. Click **Compile Scripts**, which runs `UDK.com make -auto`. Errors and warnings are written to the log
+2. Close UDK before you change its config, or install or compile scripts.
+3. Select the values for UDK's config, then click **Apply**.
+4. Check the scripts to add, then click **Install**. Each script can be installed and uninstalled independently.
+5. Click **Compile Scripts**, which runs `UDK.com make -auto`. Errors and warnings are written to the log
    (**File > View Log**).
+
+### UDK Config
+
+| Setting | Purpose | In the file |
+|---|---|---|
+| **Undo Buffer Size** | Memory for the undo history | `UndoBufferSize` in `[Undo]` |
+| **Autosave Interval** | Time between automatic backups of modified maps and packages, or **Off** | `AutoSaveTimeMinutes` and `bAutoSaveEnable` in `[UnrealEd.EditorUserSettings]` |
+| **Default Lightmap Quality** | The initial quality for building lighting. Only **Preview** and **Medium** mark lightmap errors with colors | `QualityLevel` in `[LightingBuildOptions]` |
+
+The settings are in `UDKGame\Config\UDKEditorUserSettings.ini`, which UDK creates when it is first started. Everything else in
+the file stays as it is. `DefaultEditorUserSettings.ini` is not modified, because UDK would then create the other file again and
+lose the remaining settings of the user.
+
+Values that are not in the lists are shown as **Custom**, and are kept until another one is selected.
 
 ### Scripts
 
@@ -51,6 +67,9 @@ folder always has the same scripts as the repository, so other files with the ex
 ## Code
 
 - `src/UdkExpanderWidget.cpp`: the tab.
+- `src/UdkConfig.cpp`: the settings in **UDK Config**. To offer another one of `UDKEditorUserSettings.ini`, add it to the list.
+- `src/IniText.cpp`: reads and changes .ini files.
+- `src/ProcessCheck.cpp`: looks whether UDK is running.
 - `src/ScriptRepository.cpp`: downloads the scripts from GitHub.
 - `src/ToolScripts.cpp`: finds the downloaded scripts.
 - `src/UdkFolder.cpp`: checks the UDK installation, and installs and uninstalls scripts.

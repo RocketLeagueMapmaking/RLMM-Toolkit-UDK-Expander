@@ -4,12 +4,11 @@
 #include <QRegularExpression>
 #include <QStringList>
 
-#include <functional>
+#include "IniText.hpp"
 
 namespace {
 
 const char* const SECTION = "[UnrealEd.EditorEngine]";
-const QByteArray UTF16_MARK = "\xFF\xFE";
 
 // Where the packages are, as line numbers
 struct PackageLines {
@@ -73,43 +72,16 @@ void remove(QStringList& lines, const QString& package) {
     }
 }
 
-// Usually one byte per character, but UDK also reads UTF-16
-bool isWide(const QByteArray& ini) {
-    return ini.startsWith(UTF16_MARK);
-}
-
-QString decode(const QByteArray& ini) {
-    return isWide(ini) ? QString::fromUtf16(reinterpret_cast<const char16_t*>(ini.constData()), ini.size() / 2) : QString::fromLatin1(ini);
-}
-
-QString lineEnd(const QString& text) {
-    return text.contains("\r\n") || !text.contains('\n') ? "\r\n" : "\n";
-}
-
-QByteArray edit(const QByteArray& ini, const std::function<void(QStringList&)>& change) {
-    const QString text = decode(ini);
-    const QStringList before = text.split(lineEnd(text));
-    QStringList after = before;
-    change(after);
-    if (after == before) {
-        return ini;
-    }
-    const QString result = after.join(lineEnd(text));
-    // Qt has removed the mark
-    return isWide(ini) ? UTF16_MARK + QByteArray(reinterpret_cast<const char*>(result.utf16()), result.size() * 2) : result.toLatin1();
-}
-
 }
 
 bool EngineIni::hasPackage(const QByteArray& ini, const QString& package) {
-    const QString text = decode(ini);
-    return !findPackage(text.split(lineEnd(text)), package).own.isEmpty();
+    return !findPackage(IniText::lines(ini), package).own.isEmpty();
 }
 
 QByteArray EngineIni::withPackage(const QByteArray& ini, const QString& package) {
-    return edit(ini, [&package](QStringList& lines) { add(lines, package); });
+    return IniText::edit(ini, [&package](QStringList& lines) { add(lines, package); });
 }
 
 QByteArray EngineIni::withoutPackage(const QByteArray& ini, const QString& package) {
-    return edit(ini, [&package](QStringList& lines) { remove(lines, package); });
+    return IniText::edit(ini, [&package](QStringList& lines) { remove(lines, package); });
 }

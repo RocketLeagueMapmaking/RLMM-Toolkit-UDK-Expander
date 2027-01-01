@@ -3,6 +3,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLoggingCategory>
@@ -19,6 +20,7 @@
 #include "icons.hpp"
 #include "PluginManifest.hpp"
 #include "ToolkitPaths.hpp"
+#include "UdkConfig.hpp"
 #include "UdkFolder.hpp"
 
 namespace {
@@ -69,8 +71,10 @@ UdkExpanderWidget::UdkExpanderWidget(QWidget* parent) :
 {
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(createUdkBox());
+    layout->addWidget(createConfigBox());
     layout->addWidget(createScriptsBox(), 1);
 
+    connect(&mUdkCheck, &ProcessCheck::finished, this, &UdkExpanderWidget::onUdkChecked);
     connect(&mRepository, &ScriptRepository::finished, this, &UdkExpanderWidget::onRepositoryUpdated);
     connect(&mBuild, &UdkBuild::packageStarted, this, &UdkExpanderWidget::onCompilePackageStarted);
     connect(&mBuild, &UdkBuild::finished, this, &UdkExpanderWidget::onCompileFinished);
@@ -88,6 +92,7 @@ void UdkExpanderWidget::refresh() {
     mUdkProblem = UdkFolder(mUdkEdit.text()).problem();
     mUdkStatus.setText(mUdkProblem);
     mUdkStatus.setVisible(!mUdkProblem.isEmpty());
+    updateConfig();
     updateScripts();
     updateState();
 }
@@ -129,6 +134,7 @@ void UdkExpanderWidget::setUdkFolder(const QString& folder) {
         ToolkitPaths::write(ToolkitPaths::UDK, folder);
         mSharedUdk = ToolkitPaths::read(ToolkitPaths::UDK);
     }
+    mConfigResult.clear();
     mScriptResult.clear();
     refresh();
 }
@@ -140,6 +146,118 @@ void UdkExpanderWidget::updateUdkFolder() {
         mSharedUdk = folder;
         mUdkEdit.setText(QDir::toNativeSeparators(folder));
     }
+}
+
+// ---------- UDK config ----------
+
+QGroupBox* UdkExpanderWidget::createConfigBox() {
+    auto* grid = new QGridLayout();
+    grid->setColumnStretch(2, 1);
+    for (const UdkConfig::Setting& setting : UdkConfig::settings()) {
+        auto* box = new QComboBox();
+        connect(box, &QComboBox::currentIndexChanged, this, &UdkExpanderWidget::onConfigSelected);
+
+        auto* description = new QLabel(setting.description);
+        description->setWordWrap(true);
+        const int row = int(mConfigBoxes.size());
+        grid->addWidget(new QLabel(setting.name), row, 0);
+        grid->addWidget(box, row, 1);
+        grid->addWidget(description, row, 2);
+        mConfigBoxes.append(box);
+        mConfigChoices.append(-1);
+    }
+
+    mApplyButton.setText("Apply");
+    mApplyButton.setIcon(toolkitIcon("action/save"));
+    mApplyButton.setToolTip("Save the selected values to UDKEditorUserSettings.ini. UDK must be closed");
+    mApplyButton.setDefault(true);
+    connect(&mApplyButton, &QPushButton::clicked, this, &UdkExpanderWidget::onApplyClicked);
+
+    mConfigStatus.setWordWrap(true);
+    auto* buttons = new QHBoxLayout();
+    buttons->addWidget(&mApplyButton);
+    buttons->addWidget(&mConfigStatus, 1);
+
+    auto* box = new QGroupBox("UDK Config");
+    auto* layout = new QVBoxLayout(box);
+    layout->addLayout(grid);
+    layout->addLayout(buttons);
+    return box;
+}
+
+// Shows the values that UDK has. Values that were selected but not applied yet stay selected.
+void UdkExpanderWidget::updateConfig() {
+    const QByteArray ini = mUdkProblem.isEmpty() ? UdkFolder(mUdkEdit.text()).readUserSettings() : QByteArray();
+    const bool isSameUdk = mConfigUdk == mUdkEdit.text();
+    mConfigUdk = mUdkEdit.text();
+    mConfigProblem = mUdkProblem.isEmpty() && ini.isEmpty() ? "UDKEditorUserSettings.ini does not exist yet. Open UDK once to create it" : "";
+
+    const QList<UdkConfig::Setting>& settings = UdkConfig::settings();
+    for (int i = 0; i < settings.size(); ++i) {
+        QComboBox& box = *mConfigBoxes[i];
+        const QSignalBlocker blocker(box);
+        const int selected = isSameUdk && isConfigChanged(i) ? box.currentData().toInt() : -1;
+        box.clear();
+        mConfigChoices[i] = UdkConfig::currentChoice(settings[i], ini);
+        if (ini.isEmpty()) {
+            continue;
+        }
+        if (mConfigChoices[i] < 0) {
+            box.addItem(UdkConfig::customValue(settings[i], ini), -1);
+        }
+        for (int choice = 0; choice < settings[i].choices.size(); ++choice) {
+            box.addItem(settings[i].choices[choice].name + (choice == settings[i].defaultChoice ? " (default)" : ""), choice);
+        }
+        box.setCurrentIndex(box.findData(selected >= 0 ? selected : mConfigChoices[i]));
+    }
+}
+
+bool UdkExpanderWidget::isConfigChanged(int setting) const {
+    const QComboBox& box = *mConfigBoxes[setting];
+    return box.count() > 0 && box.currentData().toInt() != mConfigChoices[setting];
+}
+
+void UdkExpanderWidget::onConfigSelected() {
+    mConfigResult.clear();
+    updateState();
+}
+
+void UdkExpanderWidget::onApplyClicked() {
+    mIsCheckingUdk = true;
+    updateState();
+    mUdkCheck.start(ProcessCheck::UDK);
+}
+
+void UdkExpanderWidget::onUdkChecked(const QStringList& running) {
+    mIsCheckingUdk = false;
+    if (!running.isEmpty()) {
+        mConfigResult = "UDK is running and could overwrite the settings. Close UDK, then click Apply again";
+        updateState();
+        return;
+    }
+
+    const UdkFolder udk(mUdkEdit.text());
+    QByteArray ini = udk.readUserSettings();    // Again, because UDK may have changed it since it was shown
+    QStringList applied;
+    for (int i = 0; i < mConfigBoxes.size(); ++i) {
+        if (!ini.isEmpty() && isConfigChanged(i)) {
+            const UdkConfig::Setting& setting = UdkConfig::settings()[i];
+            const UdkConfig::Choice& choice = setting.choices[mConfigBoxes[i]->currentData().toInt()];
+            ini = UdkConfig::withChoice(ini, choice);
+            applied.append(setting.name + ": " + choice.name);
+        }
+    }
+    if (!applied.isEmpty()) {
+        const QString error = udk.writeUserSettings(ini);
+        mConfigResult = error.isEmpty() ? "Applied: " + applied.join(", ") : error;
+        if (error.isEmpty()) {
+            qCInfo(pluginLog).noquote() << mConfigResult;
+        }
+        else {
+            qCWarning(pluginLog).noquote() << mConfigResult;
+        }
+    }
+    refresh();
 }
 
 // ---------- UnrealScript tools ----------
@@ -325,6 +443,15 @@ void UdkExpanderWidget::updateState() {
     mCancelButton.setVisible(mIsCompiling);
     mCancelButton.setEnabled(mIsCompiling);
     mRefreshButton.setEnabled(!mIsCompiling && !mRepository.isUpdating());
+
+    bool isAnyChanged = false;
+    for (int i = 0; i < mConfigBoxes.size(); ++i) {
+        mConfigBoxes[i]->setEnabled(!mIsCompiling && !mIsCheckingUdk && mConfigBoxes[i]->count() > 0);
+        isAnyChanged = isAnyChanged || isConfigChanged(i);
+    }
+    mApplyButton.setEnabled(!mIsCompiling && !mIsCheckingUdk && isAnyChanged);
+    mConfigStatus.setText(mConfigProblem.isEmpty() ? mConfigResult : mConfigProblem);
+
     if (mIsCompiling) {
         mInstallButton.setEnabled(false);
         mUninstallButton.setEnabled(false);

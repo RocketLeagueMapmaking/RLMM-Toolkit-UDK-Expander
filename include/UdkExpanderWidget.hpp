@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QByteArray>
+#include <QComboBox>
 #include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -9,6 +11,7 @@
 #include <QTreeWidget>
 #include <QWidget>
 
+#include "ProcessCheck.hpp"
 #include "ScriptRepository.hpp"
 #include "ToolScripts.hpp"
 #include "UdkBuild.hpp"
@@ -27,10 +30,17 @@ public:
 
 private:
     QGroupBox* createUdkBox();
+    QGroupBox* createConfigBox();
     QGroupBox* createScriptsBox();
 
     void setUdkFolder(const QString& folder);
     void updateUdkFolder();
+
+    void updateConfig();
+    bool isConfigChanged(int setting) const;
+    void onConfigSelected();
+    void onApplyClicked();
+    void onUdkChecked(const QStringList& running);
 
     void updateRepository();
     void onRepositoryUpdated(const QString& error);
@@ -52,6 +62,18 @@ private:
     QPushButton mUdkButton;
     QLabel mUdkStatus;
     QString mUdkProblem;
+
+    // UDK config. The boxes and choices are in the order of UdkConfig::settings(). The data of a box's items is
+    // the index of the choice, or -1 for another value that UDK has
+    QList<QComboBox*> mConfigBoxes;
+    QList<int> mConfigChoices;    // That UDK has
+    QString mConfigUdk;           // The folder that they are from
+    QPushButton mApplyButton;
+    QLabel mConfigStatus;
+    QString mConfigProblem;
+    QString mConfigResult;        // Of the last time that Apply was clicked
+    ProcessCheck mUdkCheck;
+    bool mIsCheckingUdk = false;
 
     // UnrealScript tools
     QList<ToolScript> mScripts;    // In the order of the list
